@@ -1,54 +1,271 @@
+/* -----------------------------------------
+   TAILWIND IMPORTS
+------------------------------------------ */
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
+/* -----------------------------------------
+   BASE LAYER (GLOBAL STYLES)
+------------------------------------------ */
 @layer base {
-  * {
-    @apply border-gray-300 dark:border-gray-700;
-  }
-  
   body {
     @apply bg-gray-50 dark:bg-gray-900 text-gray-900 dark:text-gray-100;
-    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen',
-      'Ubuntu', 'Cantarell', 'Fira Sans', 'Droid Sans', 'Helvetica Neue',
-      sans-serif;
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto',
+      'Oxygen', 'Ubuntu', 'Cantarell', 'Fira Sans', 'Droid Sans',
+      'Helvetica Neue', sans-serif;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
   }
 }
 
+/* -----------------------------------------
+   UTILITIES LAYER (CUSTOM CLASSES)
+------------------------------------------ */
 @layer utilities {
+  /* -------------------------
+     1. GLASS / FROSTED EFFECTS
+  -------------------------- */
   .glass {
-    @apply bg-white/70 dark:bg-gray-800/70 backdrop-blur-lg;
+    @apply bg-white/70 dark:bg-gray-800/70 backdrop-blur-xl
+      border border-gray-200/50 dark:border-gray-700/50;
   }
-  
+
+  .glass-card {
+    @apply bg-white/80 dark:bg-gray-800/80 backdrop-blur-2xl
+      border-2 border-gray-300/60 dark:border-gray-600/40;
+  }
+
+  .frosted-glass {
+    background: rgba(255, 255, 255, 0.85);
+    backdrop-filter: blur(20px) saturate(180%);
+    border: 1px solid rgba(255, 255, 255, 0.3);
+    box-shadow: 0 8px 32px rgba(31, 38, 135, 0.15);
+  }
+
+  .dark .frosted-glass {
+    background: rgba(30, 30, 46, 0.85);
+    border-color: rgba(255, 255, 255, 0.1);
+    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.4);
+  }
+
+  /* -------------------------
+     2. CARD HOVER EFFECT
+  -------------------------- */
   .card-hover {
-    @apply transition-all duration-300 hover:shadow-2xl hover:-translate-y-1;
+    @apply transition-all duration-300
+      hover:shadow-2xl hover:-translate-y-2
+      hover:border-blue-400/50 dark:hover:border-blue-500/50;
   }
-  
+
+  /* -------------------------
+     3. GRADIENT UTILITIES
+  -------------------------- */
   .gradient-primary {
     @apply bg-gradient-to-r from-blue-600 via-purple-600 to-pink-600;
   }
-  
+
   .gradient-bg {
-    @apply bg-gradient-to-br from-blue-50 via-purple-50 to-pink-50 dark:from-gray-900 dark:via-purple-900/20 dark:to-blue-900/20;
+    @apply bg-gradient-to-br from-blue-50 via-purple-50 to-pink-50
+      dark:from-gray-900 dark:via-purple-900/20 dark:to-blue-900/20;
+  }
+
+  /* -------------------------
+     4. GLOW BORDER ANIMATION
+  -------------------------- */
+  .glow-border {
+    position: relative;
+    border-radius: 1rem;
+    overflow: hidden;
+  }
+
+  .glow-border::before {
+    content: '';
+    position: absolute;
+    inset: -2px;
+    background: linear-gradient(45deg, #3b82f6, #8b5cf6, #ec4899, #3b82f6);
+    background-size: 300% 300%;
+    border-radius: inherit;
+    z-index: -1;
+    opacity: 0;
+    transition: opacity 0.3s;
+    animation: glow-rotate 3s linear infinite;
+  }
+
+  .glow-border:hover::before {
+    opacity: 1;
+  }
+
+  @keyframes glow-rotate {
+    0% {
+      background-position: 0% 50%;
+    }
+    50% {
+      background-position: 100% 50%;
+    }
+    100% {
+      background-position: 0% 50%;
+    }
+  }
+
+  /* -------------------------
+     5. SHIMMER EFFECT
+  -------------------------- */
+  .shimmer {
+    position: relative;
+    overflow: hidden;
+  }
+
+  .shimmer::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    transform: translateX(-100%);
+    background: linear-gradient(
+      90deg,
+      rgba(255, 255, 255, 0) 0,
+      rgba(255, 255, 255, 0.3) 20%,
+      rgba(255, 255, 255, 0.5) 60%,
+      rgba(255, 255, 255, 0)
+    );
+    animation: shimmer 2s infinite;
+  }
+
+  @keyframes shimmer {
+    100% {
+      transform: translateX(100%);
+    }
+  }
+
+  /* -------------------------
+     6. FLOAT EFFECT
+  -------------------------- */
+  .float {
+    animation: float 3s ease-in-out infinite;
+  }
+
+  @keyframes float {
+    0%,
+    100% {
+      transform: translateY(0);
+    }
+    50% {
+      transform: translateY(-10px);
+    }
+  }
+
+  /* -------------------------
+     7. PULSE GLOW
+  -------------------------- */
+  .pulse-glow {
+    animation: pulse-glow 2s ease-in-out infinite;
+  }
+
+  @keyframes pulse-glow {
+    0%,
+    100% {
+      box-shadow: 0 0 20px rgba(59, 130, 246, 0.5);
+    }
+    50% {
+      box-shadow: 0 0 40px rgba(139, 92, 246, 0.8);
+    }
+  }
+
+  /* -------------------------
+     8. INTERACTIVE BUTTONS
+  -------------------------- */
+  .btn-interactive {
+    @apply relative overflow-hidden transition-all duration-300;
+    @apply hover:scale-105 hover:shadow-2xl active:scale-95;
+  }
+
+  .btn-interactive::before {
+    content: '';
+    position: absolute;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.3);
+    top: 50%;
+    left: 50%;
+    width: 0;
+    height: 0;
+    transform: translate(-50%, -50%);
+    transition: width 0.6s, height 0.6s;
+  }
+
+  .btn-interactive:hover::before {
+    width: 300px;
+    height: 300px;
+  }
+
+  /* -------------------------
+     9. GRADIENT TEXT
+  -------------------------- */
+  .gradient-text-animate {
+    background: linear-gradient(45deg, #3b82f6, #8b5cf6, #ec4899, #3b82f6);
+    background-size: 300% 300%;
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+    animation: gradient-shift 3s ease infinite;
+  }
+
+  @keyframes gradient-shift {
+    0%,
+    100% {
+      background-position: 0% 50%;
+    }
+    50% {
+      background-position: 100% 50%;
+    }
   }
 }
 
-/* Custom scrollbar */
+/* -----------------------------------------
+   FOCUS & TRANSITIONS
+------------------------------------------ */
+input:focus,
+textarea:focus,
+select:focus,
+button:focus {
+  @apply outline-none ring-4 ring-opacity-50;
+}
+
+* {
+  transition-property: background-color, border-color, color, fill, stroke;
+  transition-duration: 200ms;
+  transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+/* -----------------------------------------
+   CUSTOM SCROLLBARS
+------------------------------------------ */
 ::-webkit-scrollbar {
-  width: 8px;
-  height: 8px;
+  width: 10px;
+  height: 10px;
 }
 
 ::-webkit-scrollbar-track {
-  @apply bg-gray-100 dark:bg-gray-800;
+  @apply bg-gray-200 dark:bg-gray-800 rounded-full;
 }
 
 ::-webkit-scrollbar-thumb {
-  @apply bg-gray-300 dark:bg-gray-600 rounded-full;
+  @apply bg-gray-400 dark:bg-gray-600 rounded-full hover:bg-gray-500 dark:hover:bg-gray-500;
+  border: 2px solid transparent;
+  background-clip: padding-box;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  @apply bg-gray-400 dark:bg-gray-500;
+  @apply bg-gradient-to-b from-blue-500 to-purple-600;
+}
+
+
+/* Force dark mode styling for date inputs */
+.dark input[type="date"]::-webkit-calendar-picker-indicator {
+  filter: invert(1) brightness(1.2);
+  opacity: 0.9;
+}
+
+/* Optional: improve contrast on hover */
+.dark input[type="date"]:hover::-webkit-calendar-picker-indicator {
+  opacity: 1;
 }

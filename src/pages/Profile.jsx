@@ -1,9 +1,8 @@
 import { useState, useEffect } from 'react';
+import { User, Mail, Lock, Save, Loader2, CheckCircle, Shield, Camera, X } from 'lucide-react';
+import { motion, AnimatePresence } from 'framer-motion';
 import { useAuth } from '../contexts/AuthContext';
-import { authAPI } from '../services/api';
-import { User, Mail, Calendar, Save, Loader2, CheckCircle, Camera, Lock } from 'lucide-react';
-import { format } from 'date-fns';
-import { motion } from 'framer-motion';
+import { authAPI } from '../services/api'; 
 
 const Profile = () => {
   const { user, updateUser } = useAuth();
@@ -15,6 +14,11 @@ const Profile = () => {
   const [loading, setLoading] = useState(false);
   const [success, setSuccess] = useState(false);
   const [error, setError] = useState('');
+  const [profilePicture, setProfilePicture] = useState(null);
+  const [profilePicturePreview, setProfilePicturePreview] = useState(null);
+  const [showImageModal, setShowImageModal] = useState(false);
+
+  const isOAuthUser = user?.provider && user.provider !== 'local';
 
   useEffect(() => {
     if (user) {
@@ -23,8 +27,12 @@ const Profile = () => {
         password: '',
         confirmPassword: '',
       });
+      if (user.profile_picture) {
+        setProfilePicturePreview(user.profile_picture);
+      }
     }
   }, [user]);
+  
 
   const handleChange = (e) => {
     setFormData({ ...formData, [e.target.name]: e.target.value });
@@ -32,48 +40,73 @@ const Profile = () => {
     setSuccess(false);
   };
 
+  const handleProfilePictureChange = (e) => {
+    const file = e.target.files[0];
+    if (file) {
+      if (file.size > 5 * 1024 * 1024) {
+        setError('Image size should be less than 5MB');
+        return;
+      }
+      
+      setProfilePicture(file);
+      const reader = new FileReader();
+      reader.onloadend = () => {
+        setProfilePicturePreview(reader.result);
+      };
+      reader.readAsDataURL(file);
+      setShowImageModal(false);
+    }
+  };
+
+  const removeProfilePicture = () => {
+    setProfilePicture(null);
+    setProfilePicturePreview(null);
+    setShowImageModal(false);
+  };
+
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError('');
     setSuccess(false);
 
-    // Validate password if user is trying to change it
-    if (formData.password || formData.confirmPassword) {
-      if (formData.password !== formData.confirmPassword) {
-        setError('Passwords do not match');
+    if (isOAuthUser) {
+      if (formData.name === user.name && !profilePicture) {
+        setError('No changes detected');
         return;
       }
-      if (formData.password.length < 6) {
-        setError('Password must be at least 6 characters');
-        return;
+    } else {
+      if (formData.password || formData.confirmPassword) {
+        if (formData.password !== formData.confirmPassword) {
+          setError('Passwords do not match');
+          return;
+        }
+        if (formData.password.length < 6) {
+          setError('Password must be at least 6 characters');
+          return;
+        }
       }
     }
 
     setLoading(true);
 
     try {
-      // Only send fields that should be updated
-      const updateData = { name: formData.name };
+      const updateData = {
+        name: formData.name,
+        profile_picture: profilePicturePreview
+      };
       
-      // Only include password if user entered one
-      if (formData.password) {
+      if (!isOAuthUser && formData.password) {
         updateData.password = formData.password;
       }
 
       const response = await authAPI.updateCurrentUser(updateData);
       
-      // Update user in context with the returned data
       if (response && response.user_id) {
         updateUser(response);
-      } else {
-        // If backend returns just a message, fetch the updated user
-        const updatedUser = await authAPI.getCurrentUser();
-        updateUser(updatedUser);
       }
       
       setSuccess(true);
       
-      // Clear password fields after successful update
       setFormData({
         ...formData,
         password: '',
@@ -83,54 +116,59 @@ const Profile = () => {
       setTimeout(() => setSuccess(false), 3000);
     } catch (err) {
       console.error('Profile update error:', err);
-      setError(err.response?.data?.message || 'Failed to update profile');
+      setError('Failed to update profile');
     } finally {
       setLoading(false);
     }
   };
 
-  const getInitials = (name) => {
-    return name
-      .split(' ')
-      .map(n => n[0])
-      .join('')
-      .toUpperCase()
-      .slice(0, 2);
-  };
-
   return (
-    <div className="min-h-screen gradient-bg py-8">
-      <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
+    <div className="min-h-screen bg-gradient-to-br from-blue-50 via-purple-50 to-pink-50 dark:from-gray-900 dark:via-purple-900/20 dark:to-blue-900/20 py-12">
+      <div className="max-w-2xl mx-auto px-4 sm:px-6 lg:px-8">
         <motion.div
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
-          className="glass rounded-2xl shadow-2xl overflow-hidden"
+          className="bg-white/85 dark:bg-gray-800/85 backdrop-blur-xl rounded-3xl shadow-2xl overflow-hidden border-2 border-gray-300 dark:border-gray-700"
+          style={{
+            backdropFilter: 'blur(20px) saturate(180%)',
+            boxShadow: '0 8px 32px rgba(31, 38, 135, 0.15)'
+          }}
         >
-          {/* Header Section with Gradient */}
-          <div className="relative gradient-primary p-8 text-white overflow-hidden">
-            {/* Background Pattern */}
-            <div className="absolute inset-0 opacity-10">
-              <div className="absolute top-0 right-0 w-64 h-64 bg-white rounded-full -translate-y-1/2 translate-x-1/2"></div>
-              <div className="absolute bottom-0 left-0 w-48 h-48 bg-white rounded-full translate-y-1/2 -translate-x-1/2"></div>
-            </div>
-            
-            <div className="relative flex items-center space-x-6">
-              <div className="relative group">
-                <div className="w-24 h-24 rounded-full bg-white/20 backdrop-blur-lg flex items-center justify-center text-3xl font-bold border-4 border-white/30 group-hover:scale-105 transition-transform shadow-xl">
-                  {user?.name ? getInitials(user.name) : 'U'}
+          {/* Header */}
+          <div className="relative bg-gradient-to-r from-blue-600 via-purple-600 to-pink-600 p-8 text-white">
+            <div className="flex items-center space-x-4">
+              {/* Profile Picture */}
+              <div className="relative">
+                <div className="w-20 h-20 rounded-full bg-white/30 backdrop-blur-md flex items-center justify-center text-3xl font-bold border-4 border-white/50 overflow-hidden">
+                  {profilePicturePreview ? (
+                    <img 
+                      src={profilePicturePreview} 
+                      alt="Profile" 
+                      className="w-full h-full object-cover"
+                    />
+                  ) : (
+                    <span>{user?.name ? user.name.charAt(0).toUpperCase() : 'U'}</span>
+                  )}
                 </div>
-                <button className="absolute bottom-0 right-0 p-2 bg-white text-blue-600 rounded-full shadow-lg hover:scale-110 transition-transform">
-                  <Camera size={16} />
+                <button
+                  onClick={() => setShowImageModal(true)}
+                  className="absolute bottom-0 right-0 p-2 bg-blue-600 rounded-full hover:bg-blue-700 transition-colors shadow-lg"
+                >
+                  <Camera className="w-4 h-4" />
                 </button>
               </div>
+
               <div>
-                <h1 className="text-3xl font-bold mb-1">{user?.name || 'User'}</h1>
-                <p className="text-white/80 text-lg">{user?.email}</p>
-                {user?.created_at && (
-                  <p className="text-white/60 text-sm mt-2 flex items-center">
-                    <Calendar size={14} className="mr-2" />
-                    Member since {format(new Date(user.created_at), 'MMMM yyyy')}
-                  </p>
+                <h1 className="text-3xl font-bold">{user?.name || 'User'}</h1>
+                <p className="text-white/90 flex items-center mt-1">
+                  <Mail className="w-4 h-4 mr-2" />
+                  {user?.email}
+                </p>
+                {isOAuthUser && (
+                  <span className="inline-flex items-center mt-2 px-3 py-1 bg-white/20 backdrop-blur-md rounded-full text-sm font-medium">
+                    <Shield className="w-4 h-4 mr-1" />
+                    {user.provider?.toUpperCase()} Account
+                  </span>
                 )}
               </div>
             </div>
@@ -138,17 +176,18 @@ const Profile = () => {
 
           {/* Form Section */}
           <div className="p-8">
-            <h2 className="text-2xl font-bold mb-2">Profile Settings</h2>
-            <p className="text-gray-600 dark:text-gray-400 mb-6">Update your personal information</p>
+            <h2 className="text-2xl font-bold mb-6 text-gray-900 dark:text-white">
+              Profile Settings
+            </h2>
 
             {success && (
               <motion.div
                 initial={{ opacity: 0, y: -10 }}
                 animate={{ opacity: 1, y: 0 }}
-                className="mb-6 p-4 bg-green-50 dark:bg-green-900/30 border border-green-200 dark:border-green-800 rounded-lg flex items-center"
+                className="mb-6 p-4 bg-green-100 dark:bg-green-900/30 border-2 border-green-500 rounded-xl flex items-center"
               >
-                <CheckCircle className="w-5 h-5 text-green-600 dark:text-green-400 mr-3 flex-shrink-0" />
-                <span className="text-sm text-green-600 dark:text-green-400">
+                <CheckCircle className="w-5 h-5 text-green-600 dark:text-green-400 mr-3" />
+                <span className="text-sm font-medium text-green-700 dark:text-green-400">
                   Profile updated successfully!
                 </span>
               </motion.div>
@@ -158,17 +197,22 @@ const Profile = () => {
               <motion.div
                 initial={{ opacity: 0, y: -10 }}
                 animate={{ opacity: 1, y: 0 }}
-                className="mb-6 p-4 bg-red-50 dark:bg-red-900/30 border border-red-200 dark:border-red-800 rounded-lg flex items-start"
+                className="mb-6 p-4 bg-red-100 dark:bg-red-900/30 border-2 border-red-500 rounded-xl"
               >
-                <span className="text-sm text-red-600 dark:text-red-400">{error}</span>
+                <span className="text-sm font-medium text-red-700 dark:text-red-400">
+                  {error}
+                </span>
               </motion.div>
             )}
 
-            <form onSubmit={handleSubmit} className="space-y-6">
+            <div className="space-y-6">
+              {/* Name Field */}
               <div>
-                <label className="block text-sm font-medium mb-2">Full Name</label>
+                <label className="block text-sm font-bold mb-2 text-gray-700 dark:text-gray-300">
+                  Full Name
+                </label>
                 <div className="relative">
-                  <User className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 w-5 h-5" />
+                  <User className="absolute left-4 top-1/2 transform -translate-y-1/2 text-gray-400 w-5 h-5" />
                   <input
                     type="text"
                     name="name"
@@ -176,72 +220,109 @@ const Profile = () => {
                     onChange={handleChange}
                     required
                     minLength={3}
-                    className="w-full pl-10 pr-4 py-3 bg-gray-50 dark:bg-gray-900 border border-gray-300 dark:border-gray-700 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all"
-                    placeholder="John Doe"
+                    className="w-full pl-12 pr-4 py-4 bg-white/50 dark:bg-gray-900/50 border-2 border-gray-300 dark:border-gray-700 rounded-xl focus:ring-4 focus:ring-blue-500/20 focus:border-blue-500 transition-all font-medium text-gray-900 dark:text-white"
+                    placeholder="Enter your full name"
                   />
                 </div>
               </div>
 
+              {/* Email Field */}
               <div>
-                <label className="block text-sm font-medium mb-2">Email Address</label>
+                <label className="block text-sm font-bold mb-2 text-gray-700 dark:text-gray-300">
+                  Email Address
+                </label>
                 <div className="relative">
-                  <Mail className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 w-5 h-5" />
+                  <Mail className="absolute left-4 top-1/2 transform -translate-y-1/2 text-gray-400 w-5 h-5" />
                   <input
                     type="email"
                     value={user?.email || ''}
                     disabled
-                    className="w-full pl-10 pr-4 py-3 bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 rounded-lg cursor-not-allowed text-gray-500"
-                    placeholder="you@example.com"
+                    className="w-full pl-12 pr-4 py-4 bg-gray-100 dark:bg-gray-800 border-2 border-gray-300 dark:border-gray-700 rounded-xl cursor-not-allowed text-gray-500 font-medium"
                   />
                 </div>
-                <p className="mt-1 text-xs text-gray-500">Email cannot be changed</p>
+                <p className="mt-2 text-xs text-gray-500 dark:text-gray-400">
+                  Email cannot be changed
+                </p>
               </div>
 
-              <div className="border-t border-gray-200 dark:border-gray-700 pt-6">
-                <h3 className="text-lg font-semibold mb-4">Change Password</h3>
-                <p className="text-sm text-gray-600 dark:text-gray-400 mb-4">Leave blank if you don't want to change your password</p>
-                
-                <div className="space-y-4">
-                  <div>
-                    <label className="block text-sm font-medium mb-2">New Password</label>
-                    <div className="relative">
-                      <Lock className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 w-5 h-5" />
-                      <input
-                        type="password"
-                        name="password"
-                        value={formData.password}
-                        onChange={handleChange}
-                        minLength={6}
-                        className="w-full pl-10 pr-4 py-3 bg-gray-50 dark:bg-gray-900 border border-gray-300 dark:border-gray-700 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all"
-                        placeholder="Enter new password (optional)"
-                      />
+              {/* Password Section - Only for Regular Users */}
+              {!isOAuthUser && (
+                <div className="pt-6 border-t-2 border-gray-200 dark:border-gray-700">
+                  <h3 className="text-lg font-bold mb-4 flex items-center text-gray-900 dark:text-white">
+                    <Lock className="w-5 h-5 mr-2 text-purple-500" />
+                    Change Password
+                  </h3>
+                  <p className="text-sm text-gray-600 dark:text-gray-400 mb-4">
+                    Leave blank if you don't want to change your password
+                  </p>
+                  
+                  <div className="space-y-4">
+                    <div>
+                      <label className="block text-sm font-bold mb-2 text-gray-700 dark:text-gray-300">
+                        New Password
+                      </label>
+                      <div className="relative">
+                        <Lock className="absolute left-4 top-1/2 transform -translate-y-1/2 text-gray-400 w-5 h-5" />
+                        <input
+                          type="password"
+                          name="password"
+                          value={formData.password}
+                          onChange={handleChange}
+                          minLength={6}
+                          className="w-full pl-12 pr-4 py-4 bg-white/50 dark:bg-gray-900/50 border-2 border-gray-300 dark:border-gray-700 rounded-xl focus:ring-4 focus:ring-purple-500/20 focus:border-purple-500 transition-all font-medium text-gray-900 dark:text-white"
+                          placeholder="Enter new password (min. 6 characters)"
+                        />
+                      </div>
                     </div>
-                  </div>
 
-                  <div>
-                    <label className="block text-sm font-medium mb-2">Confirm New Password</label>
-                    <div className="relative">
-                      <Lock className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 w-5 h-5" />
-                      <input
-                        type="password"
-                        name="confirmPassword"
-                        value={formData.confirmPassword}
-                        onChange={handleChange}
-                        minLength={6}
-                        className="w-full pl-10 pr-4 py-3 bg-gray-50 dark:bg-gray-900 border border-gray-300 dark:border-gray-700 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all"
-                        placeholder="Confirm new password"
-                      />
+                    <div>
+                      <label className="block text-sm font-bold mb-2 text-gray-700 dark:text-gray-300">
+                        Confirm New Password
+                      </label>
+                      <div className="relative">
+                        <Lock className="absolute left-4 top-1/2 transform -translate-y-1/2 text-gray-400 w-5 h-5" />
+                        <input
+                          type="password"
+                          name="confirmPassword"
+                          value={formData.confirmPassword}
+                          onChange={handleChange}
+                          minLength={6}
+                          className="w-full pl-12 pr-4 py-4 bg-white/50 dark:bg-gray-900/50 border-2 border-gray-300 dark:border-gray-700 rounded-xl focus:ring-4 focus:ring-purple-500/20 focus:border-purple-500 transition-all font-medium text-gray-900 dark:text-white"
+                          placeholder="Confirm your new password"
+                        />
+                      </div>
                     </div>
                   </div>
                 </div>
-              </div>
+              )}
 
-              <div className="pt-4">
-                <button
-                  type="submit"
-                  disabled={loading}
-                  className="w-full flex items-center justify-center space-x-2 py-3 gradient-primary text-white font-semibold rounded-lg hover:shadow-xl transition-all disabled:opacity-50 disabled:cursor-not-allowed"
-                >
+              {/* OAuth User Info */}
+              {isOAuthUser && (
+                <div className="p-4 bg-blue-50 dark:bg-blue-900/20 border-2 border-blue-200 dark:border-blue-800 rounded-xl">
+                  <div className="flex items-start">
+                    <Shield className="w-5 h-5 text-blue-600 dark:text-blue-400 mr-3 mt-0.5 flex-shrink-0" />
+                    <div>
+                      <p className="text-sm font-semibold text-blue-900 dark:text-blue-100">
+                        OAuth Account
+                      </p>
+                      <p className="text-xs text-blue-700 dark:text-blue-300 mt-1">
+                        You're signed in with {user.provider}. Password changes are not available for OAuth accounts.
+                      </p>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* Submit Button */}
+              <motion.button
+                whileHover={{ scale: 1.02 }}
+                whileTap={{ scale: 0.98 }}
+                onClick={handleSubmit}
+                disabled={loading}
+                className="group relative w-full py-4 px-6 rounded-xl font-bold text-white overflow-hidden shadow-xl hover:shadow-2xl transition-all disabled:opacity-50"
+              >
+                <div className="absolute inset-0 bg-gradient-to-r from-blue-600 via-purple-600 to-pink-600"></div>
+                <span className="relative flex items-center justify-center space-x-2">
                   {loading ? (
                     <>
                       <Loader2 className="w-5 h-5 animate-spin" />
@@ -253,42 +334,100 @@ const Profile = () => {
                       <span>Save Changes</span>
                     </>
                   )}
-                </button>
-              </div>
-            </form>
+                </span>
+              </motion.button>
+            </div>
           </div>
 
-          {/* Account Info Section */}
-          <div className="border-t border-gray-200 dark:border-gray-700 p-8 bg-gradient-to-br from-gray-50 to-blue-50 dark:from-gray-900/50 dark:to-blue-900/20">
-            <h3 className="text-xl font-bold mb-4 flex items-center">
-              <div className="w-8 h-8 rounded-lg bg-blue-100 dark:bg-blue-900/30 flex items-center justify-center mr-3">
-                <User className="w-4 h-4 text-blue-600 dark:text-blue-400" />
-              </div>
+          {/* Account Info */}
+          <div className="border-t-2 border-gray-200 dark:border-gray-700 p-8 bg-gray-50 dark:bg-gray-900/50">
+            <h3 className="text-lg font-bold mb-4 text-gray-900 dark:text-white">
               Account Information
             </h3>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
-              <div className="p-4 bg-white dark:bg-gray-800 rounded-lg">
-                <span className="text-gray-600 dark:text-gray-400 block mb-1">Account Type</span>
-                <span className="font-medium text-lg">
-                  {user?.provider ? `${user.provider.charAt(0).toUpperCase() + user.provider.slice(1)}` : 'Standard'}
+            <div className="space-y-3 text-sm">
+              <div className="flex justify-between">
+                <span className="text-gray-600 dark:text-gray-400">Account Type</span>
+                <span className="font-bold text-gray-900 dark:text-white">
+                  {isOAuthUser ? `${user.provider?.toUpperCase()} OAuth` : 'Standard'}
                 </span>
               </div>
-              <div className="p-4 bg-white dark:bg-gray-800 rounded-lg">
-                <span className="text-gray-600 dark:text-gray-400 block mb-1">User ID</span>
-                <span className="font-mono text-xs">{user?.user_id}</span>
+              <div className="flex justify-between">
+                <span className="text-gray-600 dark:text-gray-400">User ID</span>
+                <span className="font-mono text-xs text-gray-900 dark:text-white">
+                  {user?.user_id}
+                </span>
               </div>
-              {user?.created_at && (
-                <div className="p-4 bg-white dark:bg-gray-800 rounded-lg md:col-span-2">
-                  <span className="text-gray-600 dark:text-gray-400 block mb-1">Member Since</span>
-                  <span className="font-medium">
-                    {format(new Date(user.created_at), 'PPPP')}
-                  </span>
-                </div>
-              )}
             </div>
           </div>
         </motion.div>
       </div>
+
+      {/* Image Upload Modal */}
+      <AnimatePresence>
+        {showImageModal && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-50 p-4"
+            onClick={() => setShowImageModal(false)}
+          >
+            <motion.div
+              initial={{ scale: 0.9, y: 20 }}
+              animate={{ scale: 1, y: 0 }}
+              exit={{ scale: 0.9, y: 20 }}
+              className="bg-white/85 dark:bg-gray-800/85 backdrop-blur-xl rounded-2xl p-8 max-w-md w-full border-2 border-gray-300 dark:border-gray-700"
+              onClick={(e) => e.stopPropagation()}
+              style={{
+                backdropFilter: 'blur(20px) saturate(180%)',
+                boxShadow: '0 8px 32px rgba(31, 38, 135, 0.15)'
+              }}
+            >
+              <div className="flex items-center justify-between mb-6">
+                <h3 className="text-2xl font-bold text-gray-900 dark:text-white">
+                  Update Profile Picture
+                </h3>
+                <button
+                  onClick={() => setShowImageModal(false)}
+                  className="p-2 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors"
+                >
+                  <X className="w-6 h-6" />
+                </button>
+              </div>
+
+              <div className="space-y-4">
+                <label className="block">
+                  <input
+                    type="file"
+                    accept="image/*"
+                    onChange={handleProfilePictureChange}
+                    className="hidden"
+                    id="profile-picture-input"
+                  />
+                  <div className="cursor-pointer border-2 border-dashed border-gray-300 dark:border-gray-700 rounded-xl p-8 text-center hover:border-blue-500 dark:hover:border-blue-500 transition-colors">
+                    <Camera className="w-12 h-12 mx-auto mb-4 text-gray-400" />
+                    <p className="text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                      Click to upload a photo
+                    </p>
+                    <p className="text-xs text-gray-500 dark:text-gray-400">
+                      Max size: 5MB
+                    </p>
+                  </div>
+                </label>
+
+                {profilePicturePreview && (
+                  <button
+                    onClick={removeProfilePicture}
+                    className="w-full py-3 px-6 bg-red-100 dark:bg-red-900/30 text-red-600 dark:text-red-400 rounded-xl font-semibold hover:bg-red-200 dark:hover:bg-red-900/50 transition-colors"
+                  >
+                    Remove Photo
+                  </button>
+                )}
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 };
