@@ -1,3 +1,4 @@
+// src/contexts/AuthContext.jsx
 import { createContext, useContext, useState, useEffect } from 'react';
 import { authAPI } from '../services/api';
 
@@ -25,13 +26,24 @@ export const AuthProvider = ({ children }) => {
 
     if (token && savedUser) {
       try {
+        // First, set user from localStorage (immediate UI update)
         setUser(JSON.parse(savedUser));
-        // Optionally verify token is still valid
-        const response = await authAPI.getCurrentUser();
-        setUser(response.data);
-        localStorage.setItem('user', JSON.stringify(response.data));
+        
+        // Then verify token is still valid (background check)
+        // This might fail if backend is not running - that's OK
+        try {
+          const response = await authAPI.getCurrentUser();
+          // Update with fresh data from server
+          setUser(response);
+          localStorage.setItem('user', JSON.stringify(response));
+        } catch (verifyError) {
+          // If verification fails but we have saved user, keep them logged in
+          // The interceptor will handle actual auth failures
+          console.log('[Auth] Token verification skipped (backend may be starting)');
+        }
       } catch (error) {
-        console.error('Auth check failed:', error);
+        // Only logout if parse error (corrupted data)
+        console.error('[Auth] Invalid saved user data:', error);
         logout();
       }
     }
@@ -39,18 +51,21 @@ export const AuthProvider = ({ children }) => {
   };
 
   const login = (userData, token) => {
+    console.log('[Auth] Logging in user:', userData);
     localStorage.setItem('token', token);
     localStorage.setItem('user', JSON.stringify(userData));
     setUser(userData);
   };
 
   const logout = () => {
+    console.log('[Auth] Logging out user');
     localStorage.removeItem('token');
     localStorage.removeItem('user');
     setUser(null);
   };
 
   const updateUser = (userData) => {
+    console.log('[Auth] Updating user data:', userData);
     localStorage.setItem('user', JSON.stringify(userData));
     setUser(userData);
   };
